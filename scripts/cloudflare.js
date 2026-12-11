@@ -1,4 +1,5 @@
-import { decodeBase64, errorResponse, imageResponse, readEditRequest, resultLimit } from './ai-http.js';
+import { decodeBase64, errorResponse, imageResponse, json, readEditRequest, resultLimit } from './ai-http.js';
+import { nextCloudflareReset } from './cloudflare-budget.js';
 
 const models = new Map([
   ['flux-2-klein-4b', { id: '@cf/black-forest-labs/flux-2-klein-4b' }],
@@ -76,7 +77,10 @@ function fluxImage(result) {
 function cloudflareUsageError(errors, status) {
   const details = errors.map((error) => `${error?.code ?? ''} ${error?.message ?? ''}`).join(' ');
   if (/\b3036\b|daily (?:free )?(?:allocation|quota|limit)|\b10,?000 neurons\b/i.test(details)) {
-    return errorResponse(429, 'Your account’s free Workers AI budget is exhausted. It resets at 00:00 UTC.');
+    return json(429, {
+      error: 'Your account’s free Workers AI budget is exhausted.',
+      resetsAt: nextCloudflareReset(),
+    });
   }
   if (/\b3040\b|out of capacity|capacity temporarily exceeded/i.test(details)) {
     return errorResponse(429, 'Cloudflare is temporarily out of capacity for this model. Try again shortly.');

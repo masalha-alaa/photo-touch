@@ -232,8 +232,8 @@ async function refreshAiBudget() {
     if (request.signal.aborted) return;
     const number = new Intl.NumberFormat();
     const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
-    let message = `${number.format(remaining)} of ${number.format(allowance)} free Neurons left · ${number.format(used)} used today`;
-    if (source === 'snapshot') message += ` · Last checked at ${time.format(new Date(checkedAt))}`;
+    const timestamp = source === 'snapshot' ? 'Saved reading from' : 'Checked at';
+    const message = `${number.format(remaining)} of ${number.format(allowance)} free Neurons left · ${number.format(used)} used today · ${timestamp} ${time.format(new Date(checkedAt))}`;
     if (aiBudget.textContent !== message) aiBudget.textContent = message;
     aiBudget.title = `Resets at ${time.format(new Date(resetsAt))} local time. Cloudflare usage can take time to appear.`;
   } catch (error) {

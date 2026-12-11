@@ -103,7 +103,14 @@ export async function renderHostedEdit(photo, style, { engine, model, signal }) 
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
-    throw new Error(result?.error ?? 'Image generation failed. Try again.');
+    let message = result?.error ?? 'Image generation failed. Try again.';
+    const reset = new Date(result?.resetsAt ?? '');
+    if (Number.isFinite(reset.getTime())) {
+      const utc = reset.toISOString().slice(11, 16);
+      const local = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(reset);
+      message += ` It resets at ${utc} UTC (${local} local time).`;
+    }
+    throw new Error(message);
   }
 
   const artwork = await createImageBitmap(await response.blob());
