@@ -21,6 +21,7 @@
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="icon-split" viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></symbol>
     <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="icon-spark" viewBox="0 0 24 24"><path d="M10 3c.8 4.8 2.2 6.2 7 7-4.8.8-6.2 2.2-7 7-.8-4.8-2.2-6.2-7-7 4.8-.8 6.2-2.2 7-7Zm8 11c.4 2.4 1.6 3.6 4 4-2.4.4-3.6 1.6-4 4-.4-2.4-1.6-3.6-4-4 2.4-.4 3.6-1.6 4-4Z"/></symbol>
   </svg>
 
   <header class="topbar">
@@ -78,8 +79,13 @@
 
     <aside class="inspector" aria-labelledby="filters-title">
       <div class="inspector-header">
-        <div class="inspector-heading">
-          <svg class="icon"><use href="#icon-filters"/></svg><h2 id="filters-title">Filters</h2>
+        <div class="inspector-toolbar">
+          <div class="inspector-heading">
+            <svg class="icon"><use href="#icon-filters"/></svg><h2 id="filters-title">Filters</h2>
+          </div>
+          <button id="ai-toggle" class="button button-quiet" type="button" aria-pressed="false" aria-controls="ai-panel">
+            <svg class="icon"><use href="#icon-spark"/></svg>AI Styles
+          </button>
         </div>
         <div id="categories" class="categories" role="group" aria-label="Filter categories">
           <button type="button" data-category="All" aria-pressed="true">All</button>
@@ -90,7 +96,43 @@
           <button type="button" data-category="Color" aria-pressed="false">Color</button>
         </div>
       </div>
-      <div class="catalogue"><div id="filters" class="filter-grid" role="group" aria-label="Effects"></div></div>
+      <div class="catalogue">
+        <div id="filters" class="filter-grid" role="group" aria-label="Effects"></div>
+        <form id="ai-panel" class="ai-panel" aria-label="AI Styles" hidden>
+          <div class="ai-field">
+            <label for="ai-engine">Engine</label>
+            <select id="ai-engine">
+              <option value="anime">AnimeGANv2</option>
+              <option value="cloudflare">Cloudflare FLUX.2</option>
+            </select>
+            <p id="ai-privacy" class="ai-hint">Runs on this device.</p>
+          </div>
+          <div id="ai-style-field" class="ai-field" hidden>
+            <label for="ai-style">Style</label>
+            <select id="ai-style">
+              <option value="a hand-drawn cartoon with clean outlines and flat cel shading">Cartoon</option>
+              <option value="a hand-drawn anime illustration with precise linework and painted lighting">Anime</option>
+              <option value="a comic-book panel with bold ink contours and screen-printed shadows">Comic Book</option>
+              <option value="a watercolor painting with translucent pigment washes and cold-pressed paper texture">Watercolor</option>
+              <option value="an oil painting with thick brushwork and visible canvas texture">Oil Painting</option>
+              <option value="a layered cut-paper illustration with crisp silhouettes and cast shadows">Paper Cut</option>
+              <option value="a clay animation still with sculpted forms and soft studio lighting">Clay Animation</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div id="ai-prompt-field" class="ai-field" hidden>
+            <label for="ai-prompt">Style prompt</label>
+            <textarea id="ai-prompt" rows="3" maxlength="1000" placeholder="Describe the artwork you want"></textarea>
+          </div>
+          <div class="ai-actions">
+            <button id="ai-generate" class="button button-primary" type="submit" disabled>
+              <svg class="icon"><use href="#icon-spark"/></svg><span>Generate</span>
+            </button>
+            <button id="ai-cancel" class="button button-neutral" type="button" hidden>Cancel</button>
+          </div>
+          <p id="ai-status" class="ai-hint" role="status" hidden></p>
+        </form>
+      </div>
       <div class="adjustments">
         <div class="selected-filter">
           <span id="selected-name">Cartoon</span>

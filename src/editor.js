@@ -1,5 +1,6 @@
 import { effects, original } from './effects.js';
 import { renderer } from './render.js';
+import { getAiAvailability, renderAnime, renderCloudflare } from './ai-render.js';
 
 const byId = (id) => document.getElementById(id);
 const stage = byId('stage');
@@ -12,6 +13,13 @@ const strength = byId('strength');
 const strengthValue = byId('strength-value');
 const filters = byId('filters');
 const categories = byId('categories');
+const aiToggle = byId('ai-toggle');
+const aiPanel = byId('ai-panel');
+const aiEngine = byId('ai-engine');
+const aiStyle = byId('ai-style');
+const aiPrompt = byId('ai-prompt');
+const aiGenerate = byId('ai-generate');
+const aiCancel = byId('ai-cancel');
 const compareButton = byId('compare-button');
 const exportButton = byId('export-button');
 const exportOptions = byId('export-options');
@@ -38,6 +46,9 @@ let previewQueued = false;
 let drawFrame = 0;
 let creatingThumb = false;
 let exporting = false;
+let aiAvailability;
+let aiJob;
+let aiMessage = '';
 
 function showNotice(message = '') {
   const notice = byId('notice');
@@ -75,22 +86,26 @@ function photoData(image, width, height, crop = false) {
   return context.getImageData(0, 0, width, height);
 }
 
-function drawPreview() {
-  const { width, height } = resultCanvas;
-  const amount = readyEffect === selected ? Number(strength.value) / 100 : 0;
-  resultContext.clearRect(0, 0, width, height);
+function compositeArtwork(context, originalImage, editedImage, amount) {
+  const { width, height } = context.canvas;
+  context.clearRect(0, 0, width, height);
   if (amount < 1) {
-    resultContext.globalAlpha = 1 - amount;
-    resultContext.drawImage(sourceCanvas, 0, 0);
+    context.globalAlpha = 1 - amount;
+    context.drawImage(originalImage, 0, 0, width, height);
   }
   if (amount > 0) {
     // Adding premultiplied pixels preserves source alpha at intermediate strengths.
-    resultContext.globalCompositeOperation = 'lighter';
-    resultContext.globalAlpha = amount;
-    resultContext.drawImage(effectCanvas, 0, 0);
+    context.globalCompositeOperation = 'lighter';
+    context.globalAlpha = amount;
+    context.drawImage(editedImage, 0, 0, width, height);
   }
-  resultContext.globalAlpha = 1;
-  resultContext.globalCompositeOperation = 'source-over';
+  context.globalAlpha = 1;
+  context.globalCompositeOperation = 'source-over';
+}
+
+function drawPreview() {
+  const amount = readyEffect === selected ? Number(strength.value) / 100 : 0;
+  compositeArtwork(resultContext, sourceCanvas, selected.artwork ?? effectCanvas, amount);
 }
 
 function scheduleDraw() {
@@ -109,6 +124,11 @@ async function updatePreview() {
   readyEffect = null;
   drawPreview();
   if (effect === original) return;
+  if (effect.artwork) {
+    readyEffect = effect;
+    drawPreview();
+    return;
+  }
   try {
     const pixels = await renderer.render(previewPixels, { effect, strength: 1 });
     if (version !== renderVersion) return;
@@ -139,6 +159,7 @@ function refreshStrength() {
 }
 
 function selectEffect(effect) {
+  cancelAi();
   selected = effect;
   byId('selected-name').textContent = effect.name;
   byId('reset-button').disabled = effect === original;
@@ -150,6 +171,83 @@ function selectEffect(effect) {
   }
   showNotice();
   schedulePreview();
+}
+
+function refreshAi() {
+  const cloud = aiEngine.value === 'cloudflare';
+  const custom = cloud && aiStyle.value === 'custom';
+  const ready = Boolean(aiAvailability?.[aiEngine.value]);
+  byId('ai-style-field').hidden = !cloud;
+  byId('ai-prompt-field').hidden = !custom;
+  byId('ai-privacy').textContent = cloud ? 'Sends a resized copy to Cloudflare.' : 'Runs on this device.';
+
+  aiEngine.disabled = Boolean(aiJob);
+  aiStyle.disabled = Boolean(aiJob);
+  aiPrompt.disabled = Boolean(aiJob);
+  aiGenerate.disabled = !photo || !ready || Boolean(aiJob) || (custom && !aiPrompt.value.trim());
+  aiGenerate.querySelector('span').textContent = aiJob ? 'Generating…' : 'Generate';
+  aiCancel.hidden = !aiJob;
+
+  let message = aiMessage;
+  if (!message && !ready) {
+    if (aiAvailability === undefined) message = 'Checking setup…';
+    else if (!aiAvailability) message = 'Start the local app with npm run dev to use AI Styles.';
+    else if (cloud) message = 'Add your account ID and API token to .env.local and restart PhotoTouch.';
+    else message = 'Run npm install and npm run setup:anime to install the local model.';
+  }
+  const status = byId('ai-status');
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function cancelAi() {
+  if (!aiJob) return;
+  aiJob.abort();
+  aiJob = undefined;
+  aiMessage = '';
+  refreshAi();
+}
+
+async function generateAi(event) {
+  event.preventDefault();
+  if (aiGenerate.disabled) return;
+  const job = new AbortController();
+  aiJob = job;
+  aiMessage = '';
+  showNotice();
+  refreshAi();
+  const cloud = aiEngine.value === 'cloudflare';
+  const custom = aiStyle.value === 'custom';
+  const style = custom ? aiPrompt.value.trim() : aiStyle.value;
+  const name = cloud ? 'FLUX.2 · ' + aiStyle.selectedOptions[0].textContent : 'AnimeGANv2';
+  try {
+    const artwork = cloud
+      ? await renderCloudflare(photo.image, style, job.signal)
+      : await renderAnime(photo.image, job.signal);
+    if (job !== aiJob) return;
+    aiJob = undefined;
+    selectEffect({ id: cloud ? 'flux-2' : 'animeganv2', name, artwork });
+  } catch (error) {
+    if (job !== aiJob) return;
+    aiMessage = error.name === 'TimeoutError' ? 'Generation timed out. Try a smaller photo.' : error.message;
+  } finally {
+    if (job === aiJob) aiJob = undefined;
+    refreshAi();
+  }
+}
+
+async function toggleAi() {
+  const open = aiPanel.hidden;
+  aiToggle.setAttribute('aria-pressed', String(open));
+  aiPanel.hidden = !open;
+  categories.hidden = open;
+  filters.hidden = open;
+  filters.parentElement.scrollTo(0, 0);
+  if (open) {
+    refreshAi();
+    aiAvailability = await getAiAvailability().catch(() => null);
+    refreshAi();
+  }
 }
 
 function updateSplit() {
@@ -206,6 +304,7 @@ for (const [index, effect] of photoEffects.entries()) {
 
 async function openPhoto(url, name, isSample) {
   const version = ++loadVersion;
+  cancelAi();
   showNotice();
   const image = new Image();
   image.src = url;
@@ -239,7 +338,9 @@ async function openPhoto(url, name, isSample) {
     split.value = 38;
     updateSplit();
     setStageSize();
-    void updatePreview();
+    if (selected.artwork) selectEffect(effects[0]);
+    else void updatePreview();
+    refreshAi();
     void renderThumbnails();
   } catch {
     if (version !== loadVersion) return;
@@ -279,11 +380,18 @@ async function exportPhoto(type) {
   const effect = selected;
   const amount = Number(strength.value) / 100;
   try {
-    const [exportWidth, exportHeight] = fit(width, height, 4096, 12_000_000);
+    const artwork = effect.artwork;
+    const [exportWidth, exportHeight] = artwork && amount > 0
+      ? [artwork.width, artwork.height]
+      : fit(width, height, 4096, 12_000_000);
     const canvas = Object.assign(document.createElement('canvas'), { width: exportWidth, height: exportHeight });
     const context = canvas.getContext('2d');
-    const pixels = await renderer.render(photoData(image, exportWidth, exportHeight), { effect, strength: amount });
-    context.putImageData(pixels, 0, 0);
+    if (artwork) {
+      compositeArtwork(context, image, artwork, amount);
+    } else {
+      const pixels = await renderer.render(photoData(image, exportWidth, exportHeight), { effect, strength: amount });
+      context.putImageData(pixels, 0, 0);
+    }
     if (type === 'image/jpeg') {
       context.globalCompositeOperation = 'destination-over';
       context.fillStyle = '#fff';
@@ -320,6 +428,15 @@ categories.addEventListener('click', (event) => {
   filters.parentElement.scrollTo(0, 0);
 });
 
+aiToggle.addEventListener('click', toggleAi);
+aiPanel.addEventListener('submit', generateAi);
+aiCancel.addEventListener('click', cancelAi);
+aiEngine.addEventListener('change', () => {
+  aiMessage = '';
+  refreshAi();
+});
+aiStyle.addEventListener('change', refreshAi);
+aiPrompt.addEventListener('input', refreshAi);
 byId('open-photo').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   void openFile(fileInput.files[0]);

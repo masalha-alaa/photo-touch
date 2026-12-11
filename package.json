@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/serve.js"
+    "dev": "node scripts/serve.js",
+    "setup:anime": "node scripts/setup-anime.js"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
   }
 }

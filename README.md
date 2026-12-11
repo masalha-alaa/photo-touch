@@ -6,9 +6,25 @@ The Art category includes Cartoon, Cel Shaded, Comic Book, Flat Illustration, Pa
 
 ## Run locally
 
-Run `npm run dev` with Node.js 20 or later, then open [PhotoTouch](http://127.0.0.1:4173). There are no packages to install or build steps. For static hosting, serve `index.html`, `assets/`, and `src/` together over HTTP.
+Run `npm run dev` with Node.js 20.12 or later, then open [PhotoTouch](http://127.0.0.1:4173). The 52 built-in effects work without installing packages. For static hosting of those effects, serve `index.html`, `assets/`, and `src/` together over HTTP.
 
 Open a photo with the file picker or drag it onto the workspace. Select an effect, adjust its strength, and drag the comparison divider to reveal more of either image. The effect can also be removed with the reset button. Exports use the photo’s dimensions within a 4,096-pixel edge limit and a 12-megapixel total limit. PNG and WebP preserve transparency. JPEG uses a white background.
+
+## AI Styles
+
+Open **AI Styles** in the editor, select an engine, then click **Generate**. Compare, Strength, and Export reuse the generated image. Exports use the generated image’s resolution when the strength is above zero.
+
+### AnimeGANv2
+
+Run `npm ci` and `npm run setup:anime`. The setup command downloads and verifies the official Shinkai 53 model once. It is kept in the local `models/` folder. AnimeGANv2 runs in a browser worker on your computer and requires no account. The original model is available for [noncommercial use](https://github.com/TachibanaYoshino/AnimeGANv2#license).
+
+### Cloudflare Workers AI
+
+1. In your Cloudflare account, open Workers AI and choose **Use REST API** to get your account ID and create a Workers AI API token. [Cloudflare setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
+2. Copy `.env.example` to `.env.local` and fill in `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
+3. Start or restart `npm run dev`, then pick **Cloudflare FLUX.2** in **AI Styles**. Choose a preset or enter a custom prompt.
+
+Share the repository through GitHub. Each person sets up their own `.env.local`. The file is ignored by Git and read by the local Node server. Changing accounts only takes editing the two values and restarting. Generations use the configured account’s quota. The browser sends Cloudflare a resized reference photo through the local server when you click **Generate**. Workers Free stops at its daily allowance. Workers Paid can incur charges beyond the included allowance. [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 
 ## Add a filter or renderer
 
