@@ -72,14 +72,15 @@ export async function renderAnime(photo, signal) {
   return extractArtwork(photo, canvas, frame, width, height);
 }
 
-export async function renderCloudflare(photo, style, signal) {
+export async function renderHostedEdit(photo, style, { engine, model, signal }) {
   const [width, height] = dimensions(photo, 1024, 16, 256);
   // Send a padded reference in the output aspect ratio within the provider's input limit.
-  const scale = 511 / Math.max(width, height);
+  const scale = (engine === 'cloudflare' ? 511 : 1024) / Math.max(width, height);
   const referenceWidth = Math.round(width * scale);
   const referenceHeight = Math.round(height * scale);
   const { canvas, frame } = framePhoto(photo, referenceWidth, referenceHeight);
-  const response = await fetch('/api/ai/cloudflare', {
+  const endpoint = engine === 'cloudflare' ? '/api/ai/cloudflare' : '/api/ai/qwen';
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -87,12 +88,13 @@ export async function renderCloudflare(photo, style, signal) {
       prompt: 'Repaint the reference photo. Preserve the main subject, pose, and camera framing. Style: ' + style,
       width,
       height,
+      model,
     }),
     signal,
   });
   if (!response.ok) {
     const result = await response.json().catch(() => null);
-    throw new Error(result?.error ?? 'Cloudflare generation failed. Try again.');
+    throw new Error(result?.error ?? 'Image generation failed. Try again.');
   }
 
   const artwork = await createImageBitmap(await response.blob());

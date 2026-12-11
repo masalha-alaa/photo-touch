@@ -1,6 +1,6 @@
 import { effects, original } from './effects.js';
 import { renderer } from './render.js';
-import { getAiAvailability, renderAnime, renderCloudflare } from './ai-render.js';
+import { getAiAvailability, renderAnime, renderHostedEdit } from './ai-render.js';
 
 const byId = (id) => document.getElementById(id);
 const stage = byId('stage');
@@ -16,6 +16,7 @@ const categories = byId('categories');
 const aiToggle = byId('ai-toggle');
 const aiPanel = byId('ai-panel');
 const aiEngine = byId('ai-engine');
+const aiModel = byId('ai-model');
 const aiStyle = byId('ai-style');
 const aiPrompt = byId('ai-prompt');
 const aiGenerate = byId('ai-generate');
@@ -175,13 +176,19 @@ function selectEffect(effect) {
 
 function refreshAi() {
   const cloud = aiEngine.value === 'cloudflare';
-  const custom = cloud && aiStyle.value === 'custom';
+  const qwen = aiEngine.value === 'qwen';
+  const hosted = cloud || qwen;
+  const custom = hosted && aiStyle.value === 'custom';
   const ready = Boolean(aiAvailability?.[aiEngine.value]);
-  byId('ai-style-field').hidden = !cloud;
+  byId('ai-model-field').hidden = !cloud;
+  byId('ai-style-field').hidden = !hosted;
   byId('ai-prompt-field').hidden = !custom;
-  byId('ai-privacy').textContent = cloud ? 'Sends a resized copy to Cloudflare.' : 'Runs on this device.';
+  byId('ai-privacy').textContent = qwen
+    ? 'Sends a resized photo and prompt to Qwen’s public Hugging Face demo.'
+    : cloud ? 'Sends a resized copy to Cloudflare.' : 'Runs on this device.';
 
   aiEngine.disabled = Boolean(aiJob);
+  aiModel.disabled = Boolean(aiJob);
   aiStyle.disabled = Boolean(aiJob);
   aiPrompt.disabled = Boolean(aiJob);
   aiGenerate.disabled = !photo || !ready || Boolean(aiJob) || (custom && !aiPrompt.value.trim());
@@ -193,6 +200,7 @@ function refreshAi() {
     if (aiAvailability === undefined) message = 'Checking setup…';
     else if (!aiAvailability) message = 'Start the local app with npm run dev to use AI Styles.';
     else if (cloud) message = 'Add your account ID and API token to .env.local and restart PhotoTouch.';
+    else if (qwen) message = 'Add a Hugging Face read token as HF_TOKEN in .env.local and restart PhotoTouch.';
     else message = 'Run npm install and npm run setup:anime to install the local model.';
   }
   const status = byId('ai-status');
@@ -216,17 +224,23 @@ async function generateAi(event) {
   aiMessage = '';
   showNotice();
   refreshAi();
-  const cloud = aiEngine.value === 'cloudflare';
+  const engine = aiEngine.value;
+  const cloud = engine === 'cloudflare';
+  const model = cloud ? aiModel.value : undefined;
   const custom = aiStyle.value === 'custom';
   const style = custom ? aiPrompt.value.trim() : aiStyle.value;
-  const name = cloud ? 'FLUX.2 · ' + aiStyle.selectedOptions[0].textContent : 'AnimeGANv2';
+  const label = cloud ? aiModel.selectedOptions[0].textContent : aiEngine.selectedOptions[0].textContent;
+  const name = engine === 'anime' ? label : label + ' · ' + aiStyle.selectedOptions[0].textContent;
+  let id = 'animeganv2';
+  if (cloud) id = model === 'flux-2-klein-4b' ? 'flux-2' : model;
+  else if (engine === 'qwen') id = 'qwen-image-edit-2511';
   try {
-    const artwork = cloud
-      ? await renderCloudflare(photo.image, style, job.signal)
-      : await renderAnime(photo.image, job.signal);
+    const artwork = engine === 'anime'
+      ? await renderAnime(photo.image, job.signal)
+      : await renderHostedEdit(photo.image, style, { engine, model, signal: job.signal });
     if (job !== aiJob) return;
     aiJob = undefined;
-    selectEffect({ id: cloud ? 'flux-2' : 'animeganv2', name, artwork });
+    selectEffect({ id, name, artwork });
   } catch (error) {
     if (job !== aiJob) return;
     aiMessage = error.name === 'TimeoutError' ? 'Generation timed out. Try a smaller photo.' : error.message;
@@ -432,6 +446,10 @@ aiToggle.addEventListener('click', toggleAi);
 aiPanel.addEventListener('submit', generateAi);
 aiCancel.addEventListener('click', cancelAi);
 aiEngine.addEventListener('change', () => {
+  aiMessage = '';
+  refreshAi();
+});
+aiModel.addEventListener('change', () => {
   aiMessage = '';
   refreshAi();
 });

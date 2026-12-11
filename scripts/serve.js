@@ -3,7 +3,9 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { loadEnvFile } from 'node:process';
-import { cloudflareConfigured, generateCloudflare, sendJson } from './cloudflare.js';
+import { sendJson } from './ai-http.js';
+import { cloudflareConfigured, generateCloudflare } from './cloudflare.js';
+import { qwenConfigured, generateQwen } from './qwen.js';
 
 try {
   loadEnvFile(new URL('../.env.local', import.meta.url));
@@ -25,6 +27,10 @@ const types = {
 const runtime = new URL('../node_modules/onnxruntime-web/dist/', import.meta.url);
 const model = new URL('../models/animeganv2.onnx', import.meta.url);
 const runtimeFiles = new Set(['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']);
+const editRoutes = new Map([
+  ['/api/ai/cloudflare', generateCloudflare],
+  ['/api/ai/qwen', generateQwen],
+]);
 
 function assetFor(pathname) {
   if (pathname === '/models/animeganv2.onnx') return model;
@@ -60,16 +66,17 @@ const server = createServer(async (request, response) => {
     }
     if (pathname === '/api/ai/status' && request.method === 'GET') {
       const [weights, wasm] = await Promise.all([fileInfo(model), fileInfo(new URL('ort-wasm-simd-threaded.wasm', runtime))]);
-      sendJson(response, 200, { anime: Boolean(weights && wasm), cloudflare: cloudflareConfigured() });
+      sendJson(response, 200, { anime: Boolean(weights && wasm), cloudflare: cloudflareConfigured(), qwen: qwenConfigured() });
       return;
     }
-    if (pathname === '/api/ai/cloudflare' && request.method === 'POST') {
+    const generate = editRoutes.get(pathname);
+    if (generate && request.method === 'POST') {
       if (request.headers.origin !== 'http://' + host) {
         sendJson(response, 403, { error: 'Open PhotoTouch through its local URL.' });
         return;
       }
       try {
-        await generateCloudflare(request, response);
+        await generate(request, response);
       } catch {
         if (!response.destroyed) sendJson(response, 400, { error: 'Could not read the photo request.' });
       }

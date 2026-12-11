@@ -22,9 +22,18 @@ Run `npm ci` and `npm run setup:anime`. The setup command downloads and verifies
 
 1. In your Cloudflare account, open Workers AI and choose **Use REST API** to get your account ID and create a Workers AI API token. [Cloudflare setup](https://developers.cloudflare.com/workers-ai/get-started/rest-api/)
 2. Copy `.env.example` to `.env.local` and fill in `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
-3. Start or restart `npm run dev`, then pick **Cloudflare FLUX.2** in **AI Styles**. Choose a preset or enter a custom prompt.
+3. Start or restart `npm run dev`, then pick **Cloudflare FLUX.2** in **AI Styles**. Choose Klein 4B, Klein 9B, or Dev and select a style or enter a custom prompt.
 
-Share the repository through GitHub. Each person sets up their own `.env.local`. The file is ignored by Git and read by the local Node server. Changing accounts only takes editing the two values and restarting. Generations use the configured account’s quota. The browser sends Cloudflare a resized reference photo through the local server when you click **Generate**. Workers Free stops at its daily allowance. Workers Paid can incur charges beyond the included allowance. [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+The browser sends Cloudflare a resized reference photo through the local server when you click **Generate**. The three models share the configured account’s 10,000-Neuron daily free allowance. Klein 9B uses more of that allowance per edit than Klein 4B. Dev runs 25 inference steps and uses more of the allowance again. Workers Free stops at its allowance. Workers Paid can incur charges beyond the included allowance. [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+
+### Qwen Image Edit 2511
+
+1. Create a read token in your [Hugging Face account settings](https://huggingface.co/settings/tokens).
+2. Add `HF_TOKEN` to `.env.local`. Start or restart `npm run dev`, then choose **Qwen Image Edit 2511** under **AI Styles**.
+
+This engine uses the official [Qwen ZeroGPU demo](https://huggingface.co/spaces/Qwen/Qwen-Image-Edit-2511), with the signed-in account’s daily GPU quota and a shared queue. It uploads a resized reference photo and sends the style prompt to that Space. The Space may keep temporary files or log prompts. PhotoTouch submits the prompt with the demo’s external rewriting option disabled. [Hugging Face quota](https://huggingface.co/docs/hub/en/spaces-zerogpu#usage-tiers) · [Demo source](https://huggingface.co/spaces/Qwen/Qwen-Image-Edit-2511/blob/main/app.py)
+
+Each person sharing the repository sets up their own `.env.local`. Git ignores the file and the local Node server reads it. Edit the relevant values and restart PhotoTouch to switch accounts.
 
 ## Add a filter or renderer
 
