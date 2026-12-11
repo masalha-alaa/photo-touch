@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readEditRequest, resultLimit, sendImage, sendJson } from './ai-http.js';
 
 const space = new URL('https://qwen-qwen-image-edit-2511.hf.space');
@@ -25,7 +26,8 @@ function quotaError() {
 async function spaceRequest(path, token, signal, options = {}) {
   const response = await fetch(new URL(path, space), {
     ...options,
-    headers: { ...options.headers, Authorization: 'Bearer ' + token },
+    // Hugging Face consumes this header at its proxy to apply the caller's ZeroGPU quota.
+    headers: { ...options.headers, 'X-HF-Authorization': 'Bearer ' + token },
     redirect: 'error',
     signal,
   });
@@ -39,7 +41,18 @@ async function spaceRequest(path, token, signal, options = {}) {
   return response;
 }
 
-async function readResult(stream) {
+function generationError(providerError) {
+  const message = typeof providerError === 'string' ? providerError : '';
+  if (/requested GPU duration.*maximum allowed/i.test(message)) {
+    const duration = /requested GPU duration \((\d+)s\)/i.exec(message)?.[1];
+    const requested = duration ? `${duration} GPU seconds` : 'more GPU time';
+    return new QwenError(422, `This Qwen demo requests ${requested}, exceeding your Hugging Face ZeroGPU limit per edit.`);
+  }
+  if (/quota|rate.limit|gpu.time|gpu budget/i.test(message)) return quotaError();
+  return new QwenError(502, 'The Qwen demo ended the edit early. Try again later.');
+}
+
+async function readResult(stream, jobId) {
   let pending = '';
   for await (const chunk of stream.pipeThrough(new TextDecoderStream())) {
     pending += chunk;
@@ -47,12 +60,19 @@ async function readResult(stream) {
     while ((separator = /\r?\n\r?\n/.exec(pending))) {
       const lines = pending.slice(0, separator.index).split(/\r?\n/);
       pending = pending.slice(separator.index + separator[0].length);
-      const event = lines.find((line) => line.startsWith('event:'))?.slice(6).trim();
       const data = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trimStart()).join('\n');
-      if (event === 'complete') return JSON.parse(data);
-      if (event === 'error') {
-        if (/quota|rate.limit|gpu.time/i.test(data)) throw quotaError();
-        throw new QwenError(502, 'The Qwen demo could not finish the edit. Check your ZeroGPU quota or try again later.');
+      if (!data) continue;
+      const message = JSON.parse(data);
+      if (message.event_id && message.event_id !== jobId) continue;
+      if (message.msg === 'process_completed') {
+        if (message.success) return message.output?.data;
+        throw generationError(message.output?.error);
+      }
+      if (message.msg === 'queue_full') {
+        throw new QwenError(503, 'The Qwen demo queue is full. Try again later.');
+      }
+      if (message.msg === 'unexpected_error') {
+        throw generationError(message.message);
       }
     }
     if (pending.length > 128_000) throw new Error('Invalid Qwen response');
@@ -81,32 +101,39 @@ async function downloadArtwork(result, token, signal) {
 export async function generateQwen(request, response) {
   const token = spaceToken();
   if (!token) {
-    sendJson(response, 503, { error: 'Add HF_TOKEN to .env.local and restart PhotoTouch to use the free Qwen demo.' });
+    sendJson(response, 503, { error: 'Add HF_TOKEN to .env.local and restart PhotoTouch to use the Qwen demo.' });
     return;
   }
   const input = await readEditRequest(request, response);
   if (!input) return;
-
   const controller = new AbortController();
   response.once('close', () => controller.abort());
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]);
   try {
+    const config = await (await spaceRequest('/config', token, signal)).json();
+    const fnIndex = config.dependencies?.find((dependency) => dependency.api_name === 'infer')?.id;
+    if (!Number.isSafeInteger(fnIndex) || fnIndex < 0) throw new Error('Qwen inference endpoint is unavailable');
     const upload = new FormData();
     upload.append('files', new Blob([input.image], { type: 'image/jpeg' }), 'photo.jpg');
     const uploaded = await spaceRequest('/gradio_api/upload', token, signal, { method: 'POST', body: upload });
     const [path] = await uploaded.json();
     if (typeof path !== 'string' || !path.startsWith('/') || path.length > 4096) throw new Error('Qwen rejected the upload');
-    const gallery = [{ image: { path, meta: { _type: 'gradio.FileData' } }, caption: null }];
-    const queued = await spaceRequest('/gradio_api/call/infer', token, signal, {
+    const gallery = [{ image: { path, orig_name: 'photo.jpg', mime_type: 'image/jpeg', meta: { _type: 'gradio.FileData' } }, caption: null }];
+    const session = randomUUID();
+    const queued = await spaceRequest('/gradio_api/queue/join', token, signal, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // The last argument disables the demo's external prompt-rewriting service.
-      body: JSON.stringify({ data: [gallery, input.prompt, 0, true, 4, 28, input.height, input.width, false] }),
+      body: JSON.stringify({
+        session_hash: session,
+        fn_index: fnIndex,
+        data: [gallery, input.prompt, 0, true, 4, 28, input.height, input.width, false],
+      }),
     });
     const { event_id: eventId } = await queued.json();
     if (typeof eventId !== 'string' || !/^[a-z0-9_-]{1,100}$/i.test(eventId)) throw new Error('Qwen returned an invalid queue ID');
-    const progress = await spaceRequest('/gradio_api/call/infer/' + eventId, token, signal);
-    const result = await readResult(progress.body);
+    const progress = await spaceRequest('/gradio_api/queue/data?session_hash=' + session, token, signal);
+    const result = await readResult(progress.body, eventId);
     const image = await downloadArtwork(result, token, signal);
     if (!sendImage(response, image)) throw new Error('Qwen returned an invalid image');
   } catch (error) {

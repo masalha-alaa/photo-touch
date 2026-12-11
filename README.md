@@ -33,6 +33,8 @@ The browser sends Cloudflare a resized reference photo through the local server 
 
 This engine uses the official [Qwen ZeroGPU demo](https://huggingface.co/spaces/Qwen/Qwen-Image-Edit-2511), with the signed-in account’s daily GPU quota and a shared queue. It uploads a resized reference photo and sends the style prompt to that Space. The Space may keep temporary files or log prompts. PhotoTouch submits the prompt with the demo’s external rewriting option disabled. [Hugging Face quota](https://huggingface.co/docs/hub/en/spaces-zerogpu#usage-tiers) · [Demo source](https://huggingface.co/spaces/Qwen/Qwen-Image-Edit-2511/blob/main/app.py)
 
+The official demo currently requests 360 GPU seconds per edit. Hugging Face can reject that request even when your daily quota is full, as with a free account that has 300 seconds. PhotoTouch reports this separately from a used-up daily quota.
+
 Each person sharing the repository sets up their own `.env.local`. Git ignores the file and the local Node server reads it. Edit the relevant values and restart PhotoTouch to switch accounts.
 
 ## Add a filter or renderer
