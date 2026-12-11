@@ -5,7 +5,7 @@ export default defineConfig(({ mode }) => ({
     name: 'photo-touch',
     entrypoint: './scripts/worker.js',
     compatibilityDate: '2026-12-11',
-    compatibilityFlags: ['nodejs_compat'],
+    compatibilityFlags: ['nodejs_compat', 'fetch_redirect_error'],
     workersDev: mode === 'protected',
     previewUrls: false,
     assets: { runWorkerFirst: ['/api/ai/*'] },
