@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101015">
+  <title>PhotoTouch</title>
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./src/styles.css">
+  <script type="module" src="./src/editor.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="icon-compare" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12 2.5v19M7.5 9v2m0 2v2"/></symbol>
+    <symbol id="icon-photo" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m4 16 4.5-4.5 3 3 3.5-4 5.5 6"/><circle cx="9" cy="8.5" r=".6"/></symbol>
+    <symbol id="icon-filters" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><rect x="14" y="14" width="6" height="6" rx="1.4"/></symbol>
+    <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4.7 10a8 8 0 1 1 .5 6.5"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-split" viewBox="0 0 24 24"><path d="m9 8-4 4 4 4m6-8 4 4-4 4"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="wordmark"><img src="./assets/mark.svg" alt="" width="37" height="37"><span>PhotoTouch</span></div>
+      <div class="file-actions">
+        <input id="file-input" type="file" accept="image/*,.heic,.heif" hidden>
+        <button id="open-photo" class="button button-neutral" type="button" aria-label="Open photo">
+          <svg class="icon"><use href="#icon-upload"/></svg><span>Open photo</span>
+        </button>
+        <div class="export-control">
+          <button id="export-button" class="button button-primary" type="button" aria-expanded="false" aria-controls="export-options" disabled>
+            <svg class="icon"><use href="#icon-download"/></svg><span>Export</span><svg class="icon chevron"><use href="#icon-chevron"/></svg>
+          </button>
+          <div id="export-options" class="export-options" aria-label="Export format" hidden>
+            <button type="button" data-format="image/png">PNG</button>
+            <button type="button" data-format="image/jpeg">JPEG</button>
+            <button type="button" data-format="image/webp">WebP</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="editor">
+    <section class="workspace" aria-labelledby="workspace-title">
+      <div class="workspace-toolbar">
+        <h1 id="workspace-title">Workspace</h1>
+        <button id="compare-button" class="button button-quiet" type="button" aria-pressed="true" disabled>
+          <svg class="icon"><use href="#icon-compare"/></svg><span>Compare</span>
+        </button>
+      </div>
+      <div id="stage" class="stage">
+        <div id="preview" class="preview" hidden>
+          <canvas id="result-canvas" role="img" aria-label="Edited photo"></canvas>
+          <canvas id="source-canvas" class="preview-source" aria-hidden="true"></canvas>
+          <div class="compare-guides" aria-hidden="true">
+            <span class="image-label before-label">Before</span><span class="image-label after-label">After</span>
+            <span class="divider"><span class="divider-handle"><svg class="icon"><use href="#icon-split"/></svg></span></span>
+          </div>
+          <input id="split-range" class="split-range" type="range" min="0" max="100" value="38" aria-label="Before and after split">
+        </div>
+        <div id="empty-stage" class="empty-stage">
+          <svg class="icon"><use href="#icon-photo"/></svg>
+          <p id="empty-message">Loading photo…</p>
+        </div>
+        <div class="drop-hint" aria-hidden="true"><svg class="icon"><use href="#icon-upload"/></svg><span>Drop to open photo</span></div>
+      </div>
+      <div class="photo-meta">
+        <div class="photo-info"><svg class="icon"><use href="#icon-photo"/></svg><span id="filename"></span><span id="dimensions"></span></div>
+        <button id="sample-button" class="text-button" type="button" hidden>Use sample photo</button>
+      </div>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </section>
+
+    <aside class="inspector" aria-labelledby="filters-title">
+      <div class="inspector-header">
+        <div class="inspector-heading">
+          <svg class="icon"><use href="#icon-filters"/></svg><h2 id="filters-title">Filters</h2>
+        </div>
+        <div id="categories" class="categories" role="group" aria-label="Filter categories">
+          <button type="button" data-category="All" aria-pressed="true">All</button>
+          <button type="button" data-category="Paint" aria-pressed="false">Paint</button>
+          <button type="button" data-category="Draw" aria-pressed="false">Draw</button>
+          <button type="button" data-category="Print" aria-pressed="false">Print</button>
+          <button type="button" data-category="Color" aria-pressed="false">Color</button>
+        </div>
+      </div>
+      <div class="catalogue"><div id="filters" class="filter-grid" role="group" aria-label="Effects"></div></div>
+      <div class="adjustments">
+        <div class="selected-filter">
+          <span id="selected-name">Oil Paint</span>
+          <button id="reset-button" class="icon-button" type="button" title="Reset effect" aria-label="Reset effect">
+            <svg class="icon"><use href="#icon-reset"/></svg>
+          </button>
+        </div>
+        <div class="strength-header"><label for="strength">Strength</label><output id="strength-value" for="strength">100%</output></div>
+        <input id="strength" class="strength-range" type="range" min="0" max="100" value="100">
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

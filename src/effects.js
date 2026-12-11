@@ -1,0 +1,50 @@
+export const original = { id: 'original', name: 'Original', category: 'Color' };
+
+const paint = (id, name, options) => ({ id, name, category: 'Paint', engine: 'paint', options });
+const draw = (id, name, options) => ({ id, name, category: 'Draw', engine: 'draw', options });
+const print = (id, name, options, category = 'Print') => ({ id, name, category, engine: 'print', options });
+const color = (id, name, options) => ({ id, name, category: 'Color', engine: 'color', options });
+
+export const effects = [
+  paint('oil-paint', 'Oil Paint', { radius: 4.2, levels: 9, saturation: 1.38, contrast: 1.12, stroke: 9, texture: 13, edge: 0.24, warmth: 5 }),
+  paint('watercolor', 'Watercolor', { radius: 4.5, levels: 15, saturation: 1.26, contrast: 0.82, wash: 0.23, stroke: 14, texture: 10, edge: 0.8, warmth: 4 }),
+  draw('pencil', 'Pencil', { type: 'pencil', paper: [249, 245, 234], ink: [44, 44, 49] }),
+  paint('gouache', 'Gouache', { radius: 3.8, levels: 6, saturation: 1.48, contrast: 0.96, wash: 0.12, stroke: 5, texture: 5, edge: 0.35, warmth: 7 }),
+  draw('ink-wash', 'Ink Wash', { type: 'wash', paper: [249, 242, 225], ink: [27, 42, 56] }),
+  paint('acrylic', 'Acrylic', { radius: 2.8, levels: 11, saturation: 1.66, contrast: 1.25, stroke: 6, texture: 10, edge: 0.52 }),
+  draw('charcoal', 'Charcoal', { type: 'charcoal', paper: [228, 222, 211], ink: [25, 23, 27] }),
+  paint('soft-pastel', 'Soft Pastel', { radius: 2.8, levels: 10, saturation: 1.16, contrast: 0.84, wash: 0.16, stroke: 7, texture: 22, warmth: 4 }),
+  print('halftone', 'Halftone', { type: 'dots', paper: [245, 229, 201], ink: [39, 27, 55], size: 9, angle: 0.34 }),
+  paint('impressionist', 'Impressionist', { radius: 2.5, levels: 16, saturation: 1.62, contrast: 0.91, stroke: 11, texture: 25, wash: 0.09, warmth: 3 }),
+  paint('palette-knife', 'Palette Knife', { radius: 6.2, levels: 6, saturation: 1.34, contrast: 1.1, stroke: 16, texture: 15, edge: 0.58 }),
+  print('risograph', 'Risograph', { type: 'offset', paper: [254, 239, 217], ink: [27, 66, 139], second: [230, 58, 92], size: 7, angle: 0.12 }),
+  paint('fresco', 'Fresco', { radius: 4, levels: 8, saturation: 0.78, contrast: 0.91, wash: 0.12, stroke: 6, texture: 26, edge: 0.21, warmth: 13 }),
+  print('pointillism', 'Pointillism', { type: 'pointillism', paper: [247, 233, 205], size: 6 }, 'Paint'),
+  draw('pen-and-ink', 'Pen & Ink', { type: 'pen', paper: [251, 249, 239], ink: [15, 23, 32] }),
+  draw('colored-pencil', 'Colored Pencil', { type: 'color', paper: [254, 247, 231], ink: [43, 36, 55] }),
+  draw('chalk', 'Chalk', { type: 'chalk', paper: [28, 44, 46], ink: [240, 233, 215] }),
+  draw('crosshatch', 'Crosshatch', { type: 'hatch', paper: [248, 240, 220], ink: [36, 42, 45] }),
+  draw('blueprint', 'Blueprint', { type: 'blueprint', paper: [22, 59, 117], ink: [200, 235, 244] }),
+  print('linocut', 'Linocut', { type: 'cut', paper: [243, 225, 187], ink: [29, 46, 43], size: 6 }),
+  print('newsprint', 'Newsprint', { type: 'dots', paper: [218, 212, 192], ink: [26, 25, 23], size: 4, angle: 0.55 }),
+  print('pop-art', 'Pop Art', { type: 'pop', paper: [255, 229, 52], ink: [59, 20, 82], second: [255, 70, 126], size: 8, angle: 0.13 }),
+  print('cmyk', 'CMYK', { type: 'cmyk', paper: [255, 247, 222], size: 8 }),
+  print('pixel-art', 'Pixel Art', { type: 'pixel', size: 13 }),
+  print('mosaic', 'Mosaic', { type: 'mosaic', paper: [149, 139, 120], size: 15 }),
+  print('ordered-dither', 'Dither', { type: 'dither', paper: [237, 233, 209], ink: [32, 42, 53], size: 2.5 }),
+  print('screen-print', 'Screen Print', { type: 'screen', paper: [243, 223, 192], ink: [41, 38, 71], second: [200, 87, 56], size: 5, angle: 0.36 }),
+  color('noir', 'Noir', { saturation: 0, contrast: 1.34, grain: 8, vignette: 0.19 }),
+  color('sepia', 'Sepia', { palette: [[32, 19, 13], [183, 143, 93], [255, 240, 192]] }),
+  color('cyanotype', 'Cyanotype', { palette: [[9, 27, 56], [42, 102, 151], [227, 247, 240]], contrast: 1.16, grain: 3 }),
+  color('duotone', 'Duotone', { palette: [[35, 18, 70], [166, 68, 144], [255, 222, 163]], contrast: 1.1 }),
+  color('golden-hour', 'Golden Hour', { saturation: 1.28, contrast: 1.03, shadows: [6, -4, 2], lights: [29, 11, -43] }),
+  color('cold-chrome', 'Cold Chrome', { saturation: 0.74, contrast: 1.26, shadows: [-14, 0, 19], lights: [-10, 7, 20] }),
+  color('matte', 'Matte', { saturation: 0.76, contrast: 0.77, shadows: [18, 14, 19], lights: [2, -2, -8] }),
+  color('instant-film', 'Instant Film', { saturation: 0.88, contrast: 1.02, shadows: [16, 9, 11], lights: [14, 7, -13], grain: 12, vignette: 0.2 }),
+  color('cross-process', 'Cross Process', { saturation: 1.34, contrast: 1.18, shadows: [-22, 8, 25], lights: [15, 26, -33], grain: 5 }),
+  color('split-tone', 'Split Tone', { saturation: 0.62, contrast: 1.04, shadows: [-18, 14, 21], lights: [31, 3, -9] }),
+  color('infrared', 'Infrared', { type: 'infrared', contrast: 1.15, grain: 5 }),
+  color('negative', 'Negative', { type: 'negative' }),
+  color('solarize', 'Solarize', { type: 'solarize', saturation: 0.86 }),
+  color('seventies', '1970s Film', { saturation: 0.9, contrast: 0.92, shadows: [19, 13, -17], lights: [12, 9, -23], grain: 9, vignette: 0.1 }),
+];
