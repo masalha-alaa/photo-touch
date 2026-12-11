@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { readEditRequest, resultLimit, sendImage, sendJson } from './ai-http.js';
+import { Buffer } from 'node:buffer';
+import { errorResponse, imageResponse, readEditRequest, resultLimit } from './ai-http.js';
 
 const space = new URL('https://qwen-qwen-image-edit-2511.hf.space');
 
-function spaceToken() {
-  const token = process.env.HF_TOKEN?.trim();
+function spaceToken(env) {
+  const token = env.HF_TOKEN?.trim();
   return /^hf_[a-z0-9_-]+$/i.test(token ?? '') ? token : null;
 }
 
-export function qwenConfigured() {
-  return Boolean(spaceToken());
+export function qwenConfigured(env) {
+  return Boolean(spaceToken(env));
 }
 
 class QwenError extends Error {
@@ -98,17 +99,14 @@ async function downloadArtwork(result, token, signal) {
   return Buffer.concat(chunks, length);
 }
 
-export async function generateQwen(request, response) {
-  const token = spaceToken();
+export async function generateQwen(request, env) {
+  const token = spaceToken(env);
   if (!token) {
-    sendJson(response, 503, { error: 'Add HF_TOKEN to .env.local and restart PhotoTouch to use the Qwen demo.' });
-    return;
+    return errorResponse(503, 'Set HF_TOKEN on the PhotoTouch server to use the Qwen demo.');
   }
-  const input = await readEditRequest(request, response);
-  if (!input) return;
-  const controller = new AbortController();
-  response.once('close', () => controller.abort());
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]);
+  const input = await readEditRequest(request);
+  if (input instanceof Response) return input;
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(240_000)]);
   try {
     const config = await (await spaceRequest('/config', token, signal)).json();
     const fnIndex = config.dependencies?.find((dependency) => dependency.api_name === 'infer')?.id;
@@ -135,15 +133,10 @@ export async function generateQwen(request, response) {
     const progress = await spaceRequest('/gradio_api/queue/data?session_hash=' + session, token, signal);
     const result = await readResult(progress.body, eventId);
     const image = await downloadArtwork(result, token, signal);
-    if (!sendImage(response, image)) throw new Error('Qwen returned an invalid image');
+    return imageResponse(image) ?? errorResponse(502, 'Qwen returned an invalid image.');
   } catch (error) {
-    if (controller.signal.aborted) return;
-    if (error instanceof QwenError) {
-      sendJson(response, error.status, { error: error.message });
-    } else if (signal.aborted) {
-      sendJson(response, 504, { error: 'The Qwen demo took too long. Try again later.' });
-    } else {
-      sendJson(response, 502, { error: 'Could not get an image from the Qwen demo. Try again later.' });
-    }
+    if (error instanceof QwenError) return errorResponse(error.status, error.message);
+    if (signal.aborted) return errorResponse(504, 'The Qwen demo took too long. Try again later.');
+    return errorResponse(502, 'Could not get an image from the Qwen demo. Try again later.');
   }
 }

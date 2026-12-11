@@ -4,9 +4,16 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.js",
-    "setup:anime": "node scripts/setup-anime.js"
+    "setup:anime": "node scripts/setup-anime.js",
+    "build:worker": "npm run setup:anime && node scripts/prepare-worker-assets.js && vite build",
+    "deploy:worker": "cf deploy --prebuilt"
   },
   "dependencies": {
     "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "^1.1.0",
+    "vite": "^8.4.2"
   }
 }

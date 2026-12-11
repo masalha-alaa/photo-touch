@@ -199,8 +199,12 @@ function refreshAi() {
   if (!message && !ready) {
     if (aiAvailability === undefined) message = 'Checking setup…';
     else if (!aiAvailability) message = 'Start the local app with npm run dev to use AI Styles.';
-    else if (cloud) message = 'Add your account ID and API token to .env.local and restart PhotoTouch.';
-    else if (qwen) message = 'Add a Hugging Face read token as HF_TOKEN in .env.local and restart PhotoTouch.';
+    else if (cloud) message = aiAvailability.hosted
+      ? 'Cloudflare Workers AI is unavailable on this site.'
+      : 'Add your account ID and API token to .env.local and restart PhotoTouch.';
+    else if (qwen) message = aiAvailability.hosted
+      ? 'Qwen is unavailable on this site.'
+      : 'Add a Hugging Face read token as HF_TOKEN in .env.local and restart PhotoTouch.';
     else message = 'Run npm install and npm run setup:anime to install the local model.';
   }
   const status = byId('ai-status');

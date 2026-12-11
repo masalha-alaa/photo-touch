@@ -37,6 +37,17 @@ The official demo currently requests 360 GPU seconds per edit. Hugging Face can 
 
 Each person sharing the repository sets up their own `.env.local`. Git ignores the file and the local Node server reads it. Edit the relevant values and restart PhotoTouch to switch accounts.
 
+## Private Cloudflare deployment
+
+Cloudflare Workers serves the editor and runs FLUX.2 through its Workers AI binding. Usage counts against the deploying account. The build bundles the files needed to run AnimeGANv2 in the browser. The hosted app can also use the Qwen demo when the Worker has its own `HF_TOKEN` secret.
+
+1. Install a Node version supported by the Cloudflare CLI, such as Node 24.22 or later on the 24.x line. Run `npm ci`, then `npx cf auth login` using the Cloudflare account that should cover AI usage.
+2. Run `npm run build:worker` and `npm run deploy:worker`. This first deploy keeps both the `workers.dev` route and preview URLs disabled.
+3. Enable Zero Trust Free in that account. On the `photo-touch` Worker's **Access** tab, choose **Protect this Worker behind Access** and **All traffic**. Allow the exact email addresses you want to grant access to and enable the email **One-time PIN** identity provider.
+4. Run `npm run build:worker -- --mode protected` and `npm run deploy:worker` to enable the `workers.dev` URL. Open it in a private window and confirm it asks you to sign in before loading the editor. Use these commands for updates to a protected deployment.
+
+To run a separate site with a separate AI allowance, use a fresh clone or fork and follow the same steps while signed in to the second Cloudflare account. Each account configures its own Access policy and gets its own `workers.dev` address.
+
 ## Add a filter or renderer
 
 Add presets in `src/effects.js`. Each preset selects an engine registered in `src/kernels.js` and supplies its options. Illustration and material effects live in `src/illustrations.js` and `src/materials.js`. Previews, thumbnails, and exports use the same asynchronous `render(source, { effect, strength })` interface from `src/render.js`. The source and result are same-size `ImageData` objects and strength is a number from 0 to 1. Add another engine behind that boundary to route future effects to a different renderer. The editor can keep handling photo selection, comparison, and export through the same interface.

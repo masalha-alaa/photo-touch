@@ -1,4 +1,4 @@
-import { decodeBase64, readEditRequest, resultLimit, sendImage, sendJson } from './ai-http.js';
+import { decodeBase64, errorResponse, imageResponse, readEditRequest, resultLimit } from './ai-http.js';
 
 const models = new Map([
   ['flux-2-klein-4b', { id: '@cf/black-forest-labs/flux-2-klein-4b' }],
@@ -6,28 +6,27 @@ const models = new Map([
   ['flux-2-dev', { id: '@cf/black-forest-labs/flux-2-dev', steps: 25 }],
 ]);
 
-function credentials() {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const token = process.env.CLOUDFLARE_API_TOKEN?.trim();
+function credentials(env) {
+  const account = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = env.CLOUDFLARE_API_TOKEN?.trim();
   return /^[a-f0-9]{32}$/i.test(account ?? '') && token && !/\s/.test(token) ? { account, token } : null;
 }
 
-export function cloudflareConfigured() {
-  return Boolean(credentials());
+export function cloudflareConfigured(env) {
+  return Boolean(env.AI || credentials(env));
 }
 
-export async function generateCloudflare(request, response) {
-  const configuration = credentials();
-  if (!configuration) {
-    sendJson(response, 503, { error: 'Set your Cloudflare account ID and API token in .env.local, then restart PhotoTouch.' });
-    return;
+export async function generateCloudflare(request, env) {
+  const binding = env.AI;
+  const configuration = binding ? null : credentials(env);
+  if (!binding && !configuration) {
+    return errorResponse(503, 'Set your Cloudflare account ID and API token in .env.local, then restart PhotoTouch.');
   }
-  const input = await readEditRequest(request, response);
-  if (!input) return;
+  const input = await readEditRequest(request);
+  if (input instanceof Response) return input;
   const model = models.get(input.model ?? 'flux-2-klein-4b');
   if (!model) {
-    sendJson(response, 400, { error: 'Choose a Cloudflare FLUX.2 model.' });
-    return;
+    return errorResponse(400, 'Choose a Cloudflare FLUX.2 model.');
   }
 
   const form = new FormData();
@@ -36,11 +35,15 @@ export async function generateCloudflare(request, response) {
   form.append('height', String(input.height));
   if (model.steps) form.append('steps', String(model.steps));
   form.append('input_image_0', new Blob([input.image], { type: 'image/jpeg' }), 'photo.jpg');
-  const controller = new AbortController();
-  response.once('close', () => controller.abort());
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(model.steps ? 180_000 : 90_000)]);
-
   try {
+    if (binding) {
+      const multipart = new Response(form);
+      const result = await binding.run(model.id, {
+        multipart: { body: multipart.body, contentType: multipart.headers.get('content-type') },
+      });
+      return fluxImage(result);
+    }
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(model.steps ? 180_000 : 90_000)]);
     const upstream = await fetch('https://api.cloudflare.com/client/v4/accounts/' + configuration.account + '/ai/run/' + model.id, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + configuration.token },
@@ -51,21 +54,26 @@ export async function generateCloudflare(request, response) {
     const payload = await upstream.json().catch(() => null);
     const errors = Array.isArray(payload?.errors) ? payload.errors : [];
     if (upstream.status === 429 || errors.some((error) => /quota|neurons|rate limit/i.test(error?.message ?? ''))) {
-      sendJson(response, 429, { error: 'Cloudflare usage limit reached. Try again after your limit resets.' });
-      return;
+      return usageLimit();
     }
     if ([401, 403].includes(upstream.status)) {
-      sendJson(response, 502, { error: 'Cloudflare rejected the credentials. Check your account ID and Workers AI token permissions.' });
-      return;
+      return errorResponse(502, 'Cloudflare rejected the credentials. Check your account ID and Workers AI token permissions.');
     }
-    const result = upstream.ok && payload?.success !== false ? decodeBase64(payload?.result?.image, resultLimit) : null;
-    if (!sendImage(response, result)) {
-      const message = upstream.status === 400
-        ? 'Cloudflare rejected this image or prompt. Try a different photo or style.'
-        : 'Cloudflare could not return an image. Try again.';
-      sendJson(response, 502, { error: message });
+    if (upstream.status === 400) {
+      return errorResponse(502, 'Cloudflare rejected this image or prompt. Try a different photo or style.');
     }
-  } catch {
-    if (!controller.signal.aborted) sendJson(response, 502, { error: 'Could not reach Cloudflare. Try again.' });
+    return fluxImage(upstream.ok && payload?.success !== false ? payload?.result : null);
+  } catch (error) {
+    if (/quota|neurons|rate limit/i.test(error?.message ?? '')) return usageLimit();
+    return errorResponse(502, 'Could not reach Cloudflare. Try again.');
   }
+}
+
+function fluxImage(result) {
+  return imageResponse(decodeBase64(result?.image, resultLimit)) ??
+    errorResponse(502, 'Cloudflare could not return an image. Try again.');
+}
+
+function usageLimit() {
+  return errorResponse(429, 'Cloudflare usage limit reached. Try again after your limit resets.');
 }

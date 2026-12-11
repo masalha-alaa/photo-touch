@@ -3,9 +3,9 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { loadEnvFile } from 'node:process';
-import { sendJson } from './ai-http.js';
-import { cloudflareConfigured, generateCloudflare } from './cloudflare.js';
-import { qwenConfigured, generateQwen } from './qwen.js';
+import { Readable } from 'node:stream';
+import { errorResponse } from './ai-http.js';
+import { routeAi } from './ai-routes.js';
 
 try {
   loadEnvFile(new URL('../.env.local', import.meta.url));
@@ -27,10 +27,6 @@ const types = {
 const runtime = new URL('../node_modules/onnxruntime-web/dist/', import.meta.url);
 const model = new URL('../models/animeganv2.onnx', import.meta.url);
 const runtimeFiles = new Set(['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']);
-const editRoutes = new Map([
-  ['/api/ai/cloudflare', generateCloudflare],
-  ['/api/ai/qwen', generateQwen],
-]);
 
 function assetFor(pathname) {
   if (pathname === '/models/animeganv2.onnx') return model;
@@ -48,6 +44,30 @@ async function fileInfo(file) {
   return info?.isFile() ? info : null;
 }
 
+async function animeAvailable() {
+  const [weights, wasm] = await Promise.all([fileInfo(model), fileInfo(new URL('ort-wasm-simd-threaded.wasm', runtime))]);
+  return Boolean(weights && wasm);
+}
+
+async function serveAi(request, host, signal) {
+  const body = ['GET', 'HEAD'].includes(request.method) ? undefined : request;
+  const webRequest = new Request('http://' + host + request.url, {
+    method: request.method,
+    headers: request.headers,
+    body,
+    duplex: 'half',
+    signal,
+  });
+  return routeAi(webRequest, process.env, { animeAvailable });
+}
+
+function writeResponse(response, result) {
+  if (response.destroyed) return;
+  response.writeHead(result.status, Object.fromEntries(result.headers));
+  if (result.body) Readable.fromWeb(result.body).on('error', () => response.destroy()).pipe(response);
+  else response.end();
+}
+
 const port = Number(process.env.PORT ?? 4173);
 const server = createServer(async (request, response) => {
   let pathname;
@@ -61,28 +81,14 @@ const server = createServer(async (request, response) => {
     const host = request.headers.host;
     const localPort = request.socket.localPort;
     if (host !== '127.0.0.1:' + localPort && host !== 'localhost:' + localPort) {
-      sendJson(response, 403, { error: 'Open PhotoTouch through its local URL.' });
+      writeResponse(response, errorResponse(403, 'Open PhotoTouch through its local URL.'));
       return;
     }
-    if (pathname === '/api/ai/status' && request.method === 'GET') {
-      const [weights, wasm] = await Promise.all([fileInfo(model), fileInfo(new URL('ort-wasm-simd-threaded.wasm', runtime))]);
-      sendJson(response, 200, { anime: Boolean(weights && wasm), cloudflare: cloudflareConfigured(), qwen: qwenConfigured() });
-      return;
-    }
-    const generate = editRoutes.get(pathname);
-    if (generate && request.method === 'POST') {
-      if (request.headers.origin !== 'http://' + host) {
-        sendJson(response, 403, { error: 'Open PhotoTouch through its local URL.' });
-        return;
-      }
-      try {
-        await generate(request, response);
-      } catch {
-        if (!response.destroyed) sendJson(response, 400, { error: 'Could not read the photo request.' });
-      }
-      return;
-    }
-    sendJson(response, 404, { error: 'AI endpoint not found.' });
+    const controller = new AbortController();
+    response.once('close', () => controller.abort());
+    const result = await serveAi(request, host, controller.signal)
+      .catch(() => errorResponse(400, 'Could not read the photo request.'));
+    writeResponse(response, result);
     return;
   }
 

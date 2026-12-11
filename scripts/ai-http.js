@@ -1,9 +1,14 @@
+import { Buffer } from 'node:buffer';
+
 const bodyLimit = 1_500_000;
 export const resultLimit = 12_000_000;
 
-export function sendJson(response, status, value) {
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  response.end(JSON.stringify(value));
+export function json(status, value) {
+  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+export function errorResponse(status, error) {
+  return json(status, { error });
 }
 
 export function decodeBase64(value, limit) {
@@ -20,53 +25,44 @@ function imageType(bytes) {
   return null;
 }
 
-export function sendImage(response, bytes) {
+export function imageResponse(bytes) {
   const type = imageType(bytes);
-  if (!type) return false;
-  response.writeHead(200, { 'Content-Type': type, 'Content-Length': bytes.length, 'Cache-Control': 'no-store' });
-  response.end(bytes);
-  return true;
+  if (!type) return null;
+  return new Response(bytes, {
+    headers: { 'Content-Type': type, 'Content-Length': bytes.length, 'Cache-Control': 'no-store' },
+  });
 }
 
 function validSize(value) {
   return Number.isInteger(value) && value >= 256 && value <= 1024 && value % 16 === 0;
 }
 
-export async function readEditRequest(request, response) {
-  if (request.headers['content-type']?.split(';')[0] !== 'application/json') {
-    sendJson(response, 415, { error: 'Expected a JSON image request.' });
-    return null;
+export async function readEditRequest(request) {
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return errorResponse(415, 'Expected a JSON image request.');
   }
-  if (Number(request.headers['content-length']) > bodyLimit) {
-    request.resume();
-    sendJson(response, 413, { error: 'The reference photo is too large.' });
-    return null;
+  if (Number(request.headers.get('content-length')) > bodyLimit) {
+    return errorResponse(413, 'The reference photo is too large.');
   }
 
   const chunks = [];
   let length = 0;
-  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
-    length += chunk.length;
-    if (length > bodyLimit) {
-      request.resume();
-      sendJson(response, 413, { error: 'The reference photo is too large.' });
-      return null;
-    }
-    chunks.push(chunk);
-  }
-
   let input;
   try {
+    if (!request.body) return errorResponse(400, 'Could not read the photo request.');
+    for await (const chunk of request.body) {
+      length += chunk.length;
+      if (length > bodyLimit) return errorResponse(413, 'The reference photo is too large.');
+      chunks.push(chunk);
+    }
     input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    sendJson(response, 400, { error: 'Could not read the photo request.' });
-    return null;
+    return errorResponse(400, 'Could not read the photo request.');
   }
   const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
   const image = decodeBase64(input?.image, bodyLimit);
   if (!prompt || prompt.length > 1200 || !validSize(input?.width) || !validSize(input?.height) || imageType(image) !== 'image/jpeg') {
-    sendJson(response, 400, { error: 'Choose a valid photo and a style prompt up to 1,200 characters.' });
-    return null;
+    return errorResponse(400, 'Choose a valid photo and a style prompt up to 1,200 characters.');
   }
   return { image, prompt, width: input.width, height: input.height, model: input.model };
 }
