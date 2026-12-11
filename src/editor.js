@@ -1,7 +1,6 @@
 import { effects, original } from './effects.js';
 import { renderer } from './render.js';
 import { getAiAvailability, renderAnime, renderCloudflare } from './ai-render.js';
-import { dragFaceRegion, initialFaceRegion, moveFaceRegion, restoreFace } from './face-region.js';
 
 const byId = (id) => document.getElementById(id);
 const stage = byId('stage');
@@ -21,11 +20,6 @@ const aiStyle = byId('ai-style');
 const aiPrompt = byId('ai-prompt');
 const aiGenerate = byId('ai-generate');
 const aiCancel = byId('ai-cancel');
-const protectFaceButton = byId('ai-protect-face');
-const alignFaceButton = byId('ai-align-face');
-const clearFaceButton = byId('ai-clear-face');
-const faceSelection = byId('face-selection');
-const faceOutline = byId('face-outline');
 const compareButton = byId('compare-button');
 const exportButton = byId('export-button');
 const exportOptions = byId('export-options');
@@ -55,8 +49,6 @@ let exporting = false;
 let aiAvailability;
 let aiJob;
 let aiMessage = '';
-let faceRegion;
-let facePlacement;
 
 function showNotice(message = '') {
   const notice = byId('notice');
@@ -112,10 +104,6 @@ function compositeArtwork(context, originalImage, editedImage, amount) {
 }
 
 function drawPreview() {
-  if (facePlacement?.kind === 'target') {
-    compositeArtwork(resultContext, sourceCanvas, selected.generated, 1);
-    return;
-  }
   const amount = readyEffect === selected ? Number(strength.value) / 100 : 0;
   compositeArtwork(resultContext, sourceCanvas, selected.artwork ?? effectCanvas, amount);
 }
@@ -172,7 +160,6 @@ function refreshStrength() {
 
 function selectEffect(effect) {
   cancelAi();
-  finishFacePlacement(false, false);
   selected = effect;
   byId('selected-name').textContent = effect.name;
   byId('reset-button').disabled = effect === original;
@@ -184,68 +171,6 @@ function selectEffect(effect) {
   }
   showNotice();
   schedulePreview();
-  refreshAi();
-}
-
-function updateFaceOutline(region) {
-  Object.assign(faceOutline.style, {
-    left: region.x * 100 + '%',
-    top: region.y * 100 + '%',
-    width: region.width * 100 + '%',
-    height: region.height * 100 + '%',
-  });
-}
-
-function beginFacePlacement(kind, button) {
-  if (!photo || aiJob || facePlacement) return;
-  const region = (kind === 'target' ? selected.faceTarget ?? faceRegion : faceRegion)
-    ?? initialFaceRegion(photo.width / photo.height);
-  facePlacement = { kind, region, button };
-  preview.dataset.faceMode = kind;
-  byId('workspace-title').textContent = kind === 'target' ? 'Align the face' : 'Mark the face';
-  byId('face-actions').hidden = false;
-  byId('face-help').hidden = false;
-  compareButton.hidden = true;
-  exportButton.disabled = true;
-  setExportMenu(false);
-  faceSelection.hidden = false;
-  updateFaceOutline(region);
-  drawPreview();
-  refreshAi();
-  faceSelection.focus({ preventScroll: true });
-  byId('workspace-title').scrollIntoView({ block: 'nearest' });
-}
-
-function applyFaceRegion() {
-  if (!selected.generated) return;
-  selected.artwork = restoreFace(photo.image, selected.generated, faceRegion, selected.faceTarget);
-}
-
-function finishFacePlacement(apply, returnFocus = true) {
-  if (!facePlacement) return;
-  const { kind, region, button } = facePlacement;
-  facePlacement = undefined;
-  delete preview.dataset.faceMode;
-  byId('workspace-title').textContent = 'Workspace';
-  byId('face-actions').hidden = true;
-  byId('face-help').hidden = true;
-  compareButton.hidden = false;
-  exportButton.disabled = exporting;
-  faceSelection.hidden = true;
-  if (apply) {
-    if (kind === 'source') faceRegion = region;
-    else selected.faceTarget = region;
-    applyFaceRegion();
-  }
-  drawPreview();
-  refreshAi();
-  if (returnFocus) button.focus();
-}
-
-function facePoint(event) {
-  const rect = faceSelection.getBoundingClientRect();
-  const percent = (position, offset, size) => Math.min(1, Math.max(0, (position - offset) / size));
-  return { x: percent(event.clientX, rect.left, rect.width), y: percent(event.clientY, rect.top, rect.height) };
 }
 
 function refreshAi() {
@@ -254,22 +179,12 @@ function refreshAi() {
   const ready = Boolean(aiAvailability?.[aiEngine.value]);
   byId('ai-style-field').hidden = !cloud;
   byId('ai-prompt-field').hidden = !custom;
-  byId('ai-privacy').textContent = cloud
-    ? (faceRegion ? 'Sends the photo and a face crop to Cloudflare.' : 'Sends a resized copy to Cloudflare.')
-    : 'Runs on this device.';
-  byId('ai-face-tools').hidden = !cloud;
-  protectFaceButton.disabled = !photo || Boolean(aiJob || facePlacement);
-  protectFaceButton.setAttribute('aria-pressed', String(Boolean(faceRegion)));
-  protectFaceButton.textContent = faceRegion ? 'Adjust selection' : 'Protect face';
-  alignFaceButton.hidden = !faceRegion || !selected.generated;
-  alignFaceButton.disabled = Boolean(aiJob || facePlacement);
-  clearFaceButton.hidden = !faceRegion;
-  clearFaceButton.disabled = Boolean(aiJob || facePlacement);
+  byId('ai-privacy').textContent = cloud ? 'Sends a resized copy to Cloudflare.' : 'Runs on this device.';
 
   aiEngine.disabled = Boolean(aiJob);
   aiStyle.disabled = Boolean(aiJob);
   aiPrompt.disabled = Boolean(aiJob);
-  aiGenerate.disabled = !photo || !ready || Boolean(aiJob || facePlacement) || (custom && !aiPrompt.value.trim());
+  aiGenerate.disabled = !photo || !ready || Boolean(aiJob) || (custom && !aiPrompt.value.trim());
   aiGenerate.querySelector('span').textContent = aiJob ? 'Generating…' : 'Generate';
   aiCancel.hidden = !aiJob;
 
@@ -306,13 +221,12 @@ async function generateAi(event) {
   const style = custom ? aiPrompt.value.trim() : aiStyle.value;
   const name = cloud ? 'FLUX.2 · ' + aiStyle.selectedOptions[0].textContent : 'AnimeGANv2';
   try {
-    const generated = cloud
-      ? await renderCloudflare(photo.image, style, { signal: job.signal, face: faceRegion })
+    const artwork = cloud
+      ? await renderCloudflare(photo.image, style, job.signal)
       : await renderAnime(photo.image, job.signal);
     if (job !== aiJob) return;
-    const artwork = cloud ? restoreFace(photo.image, generated, faceRegion) : generated;
     aiJob = undefined;
-    selectEffect({ id: cloud ? 'flux-2' : 'animeganv2', name, artwork, generated: cloud ? generated : undefined });
+    selectEffect({ id: cloud ? 'flux-2' : 'animeganv2', name, artwork });
   } catch (error) {
     if (job !== aiJob) return;
     aiMessage = error.name === 'TimeoutError' ? 'Generation timed out. Try a smaller photo.' : error.message;
@@ -324,7 +238,6 @@ async function generateAi(event) {
 
 async function toggleAi() {
   const open = aiPanel.hidden;
-  if (!open) finishFacePlacement(false, false);
   aiToggle.setAttribute('aria-pressed', String(open));
   aiPanel.hidden = !open;
   categories.hidden = open;
@@ -392,7 +305,6 @@ for (const [index, effect] of photoEffects.entries()) {
 async function openPhoto(url, name, isSample) {
   const version = ++loadVersion;
   cancelAi();
-  finishFacePlacement(false, false);
   showNotice();
   const image = new Image();
   image.src = url;
@@ -407,7 +319,6 @@ async function openPhoto(url, name, isSample) {
       canvas.height = height;
     }
     photo = { image, width: image.naturalWidth, height: image.naturalHeight, name };
-    faceRegion = undefined;
     stage.toggleAttribute('data-portrait', photo.height > photo.width);
     previewPixels = source;
     thumbnailPixels = thumbnail;
@@ -458,7 +369,7 @@ function setExportMenu(open) {
 }
 
 async function exportPhoto(type) {
-  if (!photo || exporting || facePlacement) return;
+  if (!photo || exporting) return;
   exporting = true;
   setExportMenu(false);
   exportButton.focus();
@@ -503,7 +414,7 @@ async function exportPhoto(type) {
     showNotice('Could not export the photo. Try again with a different format.');
   } finally {
     exporting = false;
-    exportButton.disabled = Boolean(facePlacement);
+    exportButton.disabled = false;
     exportButton.querySelector('span').textContent = 'Export';
   }
 }
@@ -521,56 +432,11 @@ aiToggle.addEventListener('click', toggleAi);
 aiPanel.addEventListener('submit', generateAi);
 aiCancel.addEventListener('click', cancelAi);
 aiEngine.addEventListener('change', () => {
-  finishFacePlacement(false, false);
   aiMessage = '';
   refreshAi();
 });
 aiStyle.addEventListener('change', refreshAi);
 aiPrompt.addEventListener('input', refreshAi);
-protectFaceButton.addEventListener('click', () => beginFacePlacement('source', protectFaceButton));
-alignFaceButton.addEventListener('click', () => beginFacePlacement('target', alignFaceButton));
-clearFaceButton.addEventListener('click', () => {
-  faceRegion = undefined;
-  if (selected.generated) delete selected.faceTarget;
-  applyFaceRegion();
-  drawPreview();
-  refreshAi();
-  protectFaceButton.focus();
-});
-byId('face-apply').addEventListener('click', () => finishFacePlacement(true));
-byId('face-cancel').addEventListener('click', () => finishFacePlacement(false));
-faceSelection.addEventListener('pointerdown', (event) => {
-  if (!facePlacement || event.button !== 0 || facePlacement.pointer !== undefined) return;
-  facePlacement.pointer = event.pointerId;
-  facePlacement.anchor = facePoint(event);
-  faceSelection.setPointerCapture(event.pointerId);
-});
-faceSelection.addEventListener('pointermove', (event) => {
-  if (!facePlacement || facePlacement.pointer !== event.pointerId) return;
-  const point = facePoint(event);
-  const { anchor } = facePlacement;
-  if (Math.abs(point.x - anchor.x) < 0.018 || Math.abs(point.y - anchor.y) < 0.018) return;
-  facePlacement.region = dragFaceRegion(anchor, point);
-  updateFaceOutline(facePlacement.region);
-});
-faceSelection.addEventListener('lostpointercapture', (event) => {
-  if (facePlacement?.pointer === event.pointerId) delete facePlacement.pointer;
-});
-faceSelection.addEventListener('keydown', (event) => {
-  if (!facePlacement) return;
-  if (event.key === 'Enter' || event.key === 'Escape') {
-    event.preventDefault();
-    finishFacePlacement(event.key === 'Enter');
-    return;
-  }
-  const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-  const direction = directions[event.key];
-  if (!direction) return;
-  event.preventDefault();
-  const [x, y] = direction;
-  facePlacement.region = moveFaceRegion(facePlacement.region, x * 0.01, y * 0.01, event.shiftKey);
-  updateFaceOutline(facePlacement.region);
-});
 byId('open-photo').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', () => {
   void openFile(fileInput.files[0]);
@@ -599,10 +465,6 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.export-control')) setExportMenu(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && facePlacement) {
-    finishFacePlacement(false);
-    return;
-  }
   if (event.key === 'Escape' && !exportOptions.hidden) {
     setExportMenu(false);
     exportButton.focus();

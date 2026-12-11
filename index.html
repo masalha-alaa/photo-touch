@@ -50,10 +50,6 @@
     <section class="workspace" aria-labelledby="workspace-title">
       <div class="workspace-toolbar">
         <h1 id="workspace-title">Workspace</h1>
-        <div id="face-actions" class="face-actions" hidden>
-          <button id="face-cancel" class="button button-quiet" type="button">Cancel</button>
-          <button id="face-apply" class="button button-primary" type="button">Apply</button>
-        </div>
         <button id="compare-button" class="button button-quiet" type="button" aria-pressed="true" disabled>
           <svg class="icon"><use href="#icon-compare"/></svg><span>Compare</span>
         </button>
@@ -67,10 +63,6 @@
             <span class="divider"><span class="divider-handle"><svg class="icon"><use href="#icon-split"/></svg></span></span>
           </div>
           <input id="split-range" class="split-range" type="range" min="0" max="100" value="38" aria-label="Before and after split">
-          <div id="face-selection" class="face-selection" tabindex="0" role="group"
-            aria-label="Face selection" aria-describedby="face-help" hidden>
-            <span id="face-outline" class="face-outline" aria-hidden="true"></span>
-          </div>
         </div>
         <div id="empty-stage" class="empty-stage">
           <svg class="icon"><use href="#icon-photo"/></svg>
@@ -78,7 +70,6 @@
         </div>
         <div class="drop-hint" aria-hidden="true"><svg class="icon"><use href="#icon-upload"/></svg><span>Drop to open photo</span></div>
       </div>
-      <p id="face-help" class="face-help" hidden>Drag around the face with a little margin. Use arrow keys to move the oval and Shift with arrow keys to resize.</p>
       <div class="photo-meta">
         <div class="photo-info"><svg class="icon"><use href="#icon-photo"/></svg><span id="filename"></span><span id="dimensions"></span></div>
         <button id="sample-button" class="text-button" type="button" hidden>Use sample photo</button>
@@ -132,11 +123,6 @@
           <div id="ai-prompt-field" class="ai-field" hidden>
             <label for="ai-prompt">Style prompt</label>
             <textarea id="ai-prompt" rows="3" maxlength="1000" placeholder="Describe the artwork you want"></textarea>
-          </div>
-          <div id="ai-face-tools" class="ai-face-tools" role="group" aria-label="Face protection" hidden>
-            <button id="ai-protect-face" class="button button-neutral" type="button" aria-pressed="false">Protect face</button>
-            <button id="ai-align-face" class="button button-quiet" type="button" hidden>Align face</button>
-            <button id="ai-clear-face" class="text-button" type="button" aria-label="Clear face protection" hidden>Clear</button>
           </div>
           <div class="ai-actions">
             <button id="ai-generate" class="button button-primary" type="submit" disabled>

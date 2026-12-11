@@ -72,10 +72,8 @@ export async function generateCloudflare(request, response) {
   const input = await readBody(request);
   const prompt = typeof input?.prompt === 'string' ? input.prompt.trim() : '';
   const image = decodeBase64(input?.image, bodyLimit);
-  const face = input?.face === undefined ? undefined : decodeBase64(input.face, bodyLimit);
-  if (!prompt || prompt.length > 1600 || !validSize(input?.width) || !validSize(input?.height) ||
-      imageType(image) !== 'image/jpeg' || (face !== undefined && imageType(face) !== 'image/jpeg')) {
-    sendJson(response, 400, { error: 'Choose a valid photo and style prompt.' });
+  if (!prompt || prompt.length > 1200 || !validSize(input?.width) || !validSize(input?.height) || imageType(image) !== 'image/jpeg') {
+    sendJson(response, 400, { error: 'Choose a valid photo and a style prompt up to 1,200 characters.' });
     return;
   }
 
@@ -84,7 +82,6 @@ export async function generateCloudflare(request, response) {
   form.append('width', String(input.width));
   form.append('height', String(input.height));
   form.append('input_image_0', new Blob([image], { type: 'image/jpeg' }), 'photo.jpg');
-  if (face) form.append('input_image_1', new Blob([face], { type: 'image/jpeg' }), 'face.jpg');
   const controller = new AbortController();
   response.once('close', () => controller.abort());
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]);

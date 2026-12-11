@@ -1,5 +1,3 @@
-import { makeFaceReference } from './face-region.js';
-
 export async function getAiAvailability() {
   const response = await fetch('/api/ai/status', { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error('AI setup is unavailable.');
@@ -74,23 +72,19 @@ export async function renderAnime(photo, signal) {
   return extractArtwork(photo, canvas, frame, width, height);
 }
 
-export async function renderCloudflare(photo, style, { signal, face }) {
+export async function renderCloudflare(photo, style, signal) {
   const [width, height] = dimensions(photo, 1024, 16, 256);
   // Send a padded reference in the output aspect ratio within the provider's input limit.
   const scale = 511 / Math.max(width, height);
   const referenceWidth = Math.round(width * scale);
   const referenceHeight = Math.round(height * scale);
   const { canvas, frame } = framePhoto(photo, referenceWidth, referenceHeight);
-  const instruction = face
-    ? 'Restyle the first reference. Use the second reference only to match the selected person’s face. Preserve their facial proportions, eye shape, nose, smile, facial hair, and glasses. Keep the head in the same place, at the same angle and size as in the full photo.'
-    : 'Repaint the reference photo. Keep the subjects recognizable, including facial proportions, expression, hairstyle, and eyewear. Preserve the pose and camera framing.';
   const response = await fetch('/api/ai/cloudflare', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       image: canvas.toDataURL('image/jpeg', 0.92).split(',')[1],
-      face: face ? makeFaceReference(photo, face) : undefined,
-      prompt: instruction + ' Style: ' + style,
+      prompt: 'Repaint the reference photo. Preserve the main subject, pose, and camera framing. Style: ' + style,
       width,
       height,
     }),
