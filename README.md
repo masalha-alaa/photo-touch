@@ -24,6 +24,8 @@ Run `npm ci` and `npm run setup:anime`. The setup command downloads and verifies
 2. Copy `.env.example` to `.env.local` and fill in `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 3. Start or restart `npm run dev`, then pick **Cloudflare FLUX.2** in **AI Styles**. Choose a preset or enter a custom prompt.
 
+For a portrait, choose **Protect face**, drag an oval around the face with a little margin, then choose **Apply**. When you generate, PhotoTouch sends a face crop as a second reference and blends the original facial details into the result in your browser. If the generated face moves, use **Align face** to mark its position in the result. Realigning or clearing the protection reuses the existing artwork.
+
 Share the repository through GitHub. Each person sets up their own `.env.local`. The file is ignored by Git and read by the local Node server. Changing accounts only takes editing the two values and restarting. Generations use the configured account’s quota. The browser sends Cloudflare a resized reference photo through the local server when you click **Generate**. Workers Free stops at its daily allowance. Workers Paid can incur charges beyond the included allowance. [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 
 ## Add a filter or renderer
