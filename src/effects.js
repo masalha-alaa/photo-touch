@@ -4,8 +4,20 @@ const paint = (id, name, options) => ({ id, name, category: 'Paint', engine: 'pa
 const draw = (id, name, options) => ({ id, name, category: 'Draw', engine: 'draw', options });
 const print = (id, name, options, category = 'Print') => ({ id, name, category, engine: 'print', options });
 const color = (id, name, options) => ({ id, name, category: 'Color', engine: 'color', options });
+const art = (id, name, engine, options) => ({ id, name, category: 'Art', engine, options });
 
 export const effects = [
+  art('cartoon', 'Cartoon', 'toon', { style: 'cartoon', smoothing: 10, levels: 7, ink: [28, 25, 40], threshold: 20, stroke: 1.1 }),
+  art('cel-shaded', 'Cel Shaded', 'toon', { style: 'cel', smoothing: 14, levels: 4, ink: [37, 25, 70], threshold: 27, stroke: 0.65 }),
+  art('comic-book', 'Comic Book', 'toon', { style: 'comic', smoothing: 8, levels: 6, ink: [24, 19, 43], threshold: 17, stroke: 1.3 }),
+  art('flat-illustration', 'Flat Illustration', 'paper', { count: 14, smoothing: 17, layered: false }),
+  art('paper-cut', 'Paper Cut', 'paper', { count: 12, smoothing: 20, layered: true }),
+  art('stained-glass', 'Stained Glass', 'glass'),
+  art('low-poly', 'Low Poly', 'triangles'),
+  art('cross-stitch', 'Cross Stitch', 'stitch'),
+  art('ink-outline', 'Ink Outline', 'outline', { style: 'ink' }),
+  art('scratchboard', 'Scratchboard', 'outline', { style: 'scratch' }),
+  art('neon-outline', 'Neon Outline', 'outline', { style: 'neon' }),
   paint('oil-paint', 'Oil Paint', { radius: 4.2, levels: 9, saturation: 1.38, contrast: 1.12, stroke: 9, texture: 13, edge: 0.24, warmth: 5 }),
   paint('watercolor', 'Watercolor', { radius: 4.5, levels: 15, saturation: 1.26, contrast: 0.82, wash: 0.23, stroke: 14, texture: 10, edge: 0.8, warmth: 4 }),
   draw('pencil', 'Pencil', { type: 'pencil', paper: [249, 245, 234], ink: [44, 44, 49] }),

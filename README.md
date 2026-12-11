@@ -1,6 +1,8 @@
 # PhotoTouch
 
-PhotoTouch is a browser-based photo editor with 41 painting, drawing, print, and color effects. It processes photos locally and exports PNG, JPEG, and WebP.
+PhotoTouch is a browser-based photo editor with 52 illustration, painting, drawing, print, and color effects. It processes photos locally and exports PNG, JPEG, and WebP.
+
+The Art category includes Cartoon, Cel Shaded, Comic Book, Flat Illustration, Paper Cut, Stained Glass, Low Poly, Cross Stitch, Ink Outline, Scratchboard, and Neon Outline.
 
 ## Run locally
 
@@ -10,7 +12,7 @@ Open a photo with the file picker or drag it onto the workspace. Select an effec
 
 ## Add a filter or renderer
 
-Add presets in `src/effects.js`. Each preset selects a kernel in `src/kernels.js` and supplies its options. Previews, thumbnails, and exports use the same asynchronous `render(source, { effect, strength })` interface from `src/render.js`. The source and result are same-size `ImageData` objects and strength is a number from 0 to 1. Add another engine behind that boundary to route future effects to a different renderer. The editor can keep handling photo selection, comparison, and export through the same interface.
+Add presets in `src/effects.js`. Each preset selects an engine registered in `src/kernels.js` and supplies its options. Illustration and material effects live in `src/illustrations.js` and `src/materials.js`. Previews, thumbnails, and exports use the same asynchronous `render(source, { effect, strength })` interface from `src/render.js`. The source and result are same-size `ImageData` objects and strength is a number from 0 to 1. Add another engine behind that boundary to route future effects to a different renderer. The editor can keep handling photo selection, comparison, and export through the same interface.
 
 ## Sample photo
 

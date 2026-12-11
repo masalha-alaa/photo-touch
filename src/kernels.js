@@ -1,13 +1,8 @@
-const clamp = (value, min = 0, max = 255) => Math.max(min, Math.min(max, value));
-const mix = (a, b, amount) => a + (b - a) * amount;
-const lightness = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
-const step = (value, levels) => Math.round(clamp(value) * (levels - 1) / 255) * 255 / (levels - 1);
+import { illustrationEngines } from './illustrations.js';
+import { materialEngines } from './materials.js';
+import { clamp, mix, lightness, noise, rasterize } from './pixels.js';
 
-function noise(x, y) {
-  let bits = Math.imul(x, 374761393) + Math.imul(y, 668265263);
-  bits = Math.imul(bits ^ (bits >>> 13), 1274126177);
-  return ((bits ^ (bits >>> 16)) >>> 0) / 4294967295 - 0.5;
-}
+const step = (value, levels) => Math.round(clamp(value) * (levels - 1) / 255) * 255 / (levels - 1);
 
 function blur({ data, width, height }, radius) {
   const horizontal = new Uint8ClampedArray(data.length);
@@ -44,18 +39,6 @@ function blur({ data, width, height }, radius) {
     }
   }
   return result;
-}
-
-function rasterize({ width, height }, painter) {
-  const output = new Uint8ClampedArray(width * height * 4);
-  // Scale marks with the short side so thumbnails, previews and exports use the same proportions.
-  const unit = Math.min(width, height) / 580;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      painter(output, (y * width + x) * 4, x, y, x / unit, y / unit);
-    }
-  }
-  return output;
 }
 
 function paint(source, options) {
@@ -241,7 +224,7 @@ function color(source, options) {
   });
 }
 
-const engines = { paint, draw, print, color };
+const engines = { paint, draw, print, color, ...illustrationEngines, ...materialEngines };
 
 export function applyEffect(source, effect, strength = 1) {
   if (!effect.engine || strength === 0) return source.data;
