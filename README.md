@@ -26,6 +26,8 @@ Run `npm ci` and `npm run setup:anime`. The setup command downloads and verifies
 
 The browser sends Cloudflare a resized reference photo through the local server when you click **Generate**. The three models share the configured account’s 10,000-Neuron daily free allowance. Klein 9B uses more of that allowance per edit than Klein 4B. Dev runs 25 inference steps and uses more of the allowance again. Workers Free stops at its allowance. Workers Paid can incur charges beyond the included allowance. [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 
+To show the account’s free-budget balance in **AI Styles → Cloudflare FLUX.2**, add a separate account-scoped **Analytics Read** token as `CLOUDFLARE_ANALYTICS_TOKEN` in `.env.local`. For a hosted Worker, save it as a Worker secret and set `CLOUDFLARE_ACCOUNT_ID` in the Worker’s Variables and Secrets. The meter includes usage across the entire account. Analytics can lag, and the daily allowance resets at midnight UTC. [Create an Analytics Read token](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)
+
 ### Qwen Image Edit 2511
 
 1. Create a read token in your [Hugging Face account settings](https://huggingface.co/settings/tokens).

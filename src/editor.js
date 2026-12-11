@@ -1,6 +1,6 @@
 import { effects, original } from './effects.js';
 import { renderer } from './render.js';
-import { getAiAvailability, renderAnime, renderHostedEdit } from './ai-render.js';
+import { getAiAvailability, getCloudflareBudget, renderAnime, renderHostedEdit } from './ai-render.js';
 
 const byId = (id) => document.getElementById(id);
 const stage = byId('stage');
@@ -17,6 +17,7 @@ const aiToggle = byId('ai-toggle');
 const aiPanel = byId('ai-panel');
 const aiEngine = byId('ai-engine');
 const aiModel = byId('ai-model');
+const aiBudget = byId('ai-budget');
 const aiStyle = byId('ai-style');
 const aiPrompt = byId('ai-prompt');
 const aiGenerate = byId('ai-generate');
@@ -50,6 +51,8 @@ let exporting = false;
 let aiAvailability;
 let aiJob;
 let aiMessage = '';
+let budgetRequest;
+let budgetRefresh;
 
 function showNotice(message = '') {
   const notice = byId('notice');
@@ -212,6 +215,40 @@ function refreshAi() {
   status.hidden = !message;
 }
 
+async function refreshAiBudget() {
+  clearTimeout(budgetRefresh);
+  aiBudget.hidden = aiPanel.hidden || aiEngine.value !== 'cloudflare';
+  if (aiBudget.hidden) {
+    budgetRequest?.abort();
+    budgetRequest = undefined;
+    return;
+  }
+  if (budgetRequest) return;
+  const request = new AbortController();
+  budgetRequest = request;
+  if (!aiBudget.textContent) aiBudget.textContent = 'Checking Cloudflare budget…';
+  try {
+    const { remaining, allowance, used, checkedAt, resetsAt, source } = await getCloudflareBudget(request.signal);
+    if (request.signal.aborted) return;
+    const number = new Intl.NumberFormat();
+    const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+    let message = `${number.format(remaining)} of ${number.format(allowance)} free Neurons left · ${number.format(used)} used today`;
+    if (source === 'snapshot') message += ` · Last checked at ${time.format(new Date(checkedAt))}`;
+    if (aiBudget.textContent !== message) aiBudget.textContent = message;
+    aiBudget.title = `Resets at ${time.format(new Date(resetsAt))} local time. Cloudflare usage can take time to appear.`;
+  } catch (error) {
+    if (request.signal.aborted) return;
+    const message = error.name === 'Error' ? error.message : 'Cloudflare budget is temporarily unavailable.';
+    if (aiBudget.textContent !== message) aiBudget.textContent = message;
+    aiBudget.removeAttribute('title');
+  } finally {
+    if (request === budgetRequest) {
+      budgetRequest = undefined;
+      budgetRefresh = setTimeout(refreshAiBudget, 60_000);
+    }
+  }
+}
+
 function cancelAi() {
   if (!aiJob) return;
   aiJob.abort();
@@ -251,6 +288,7 @@ async function generateAi(event) {
   } finally {
     if (job === aiJob) aiJob = undefined;
     refreshAi();
+    if (cloud) void refreshAiBudget();
   }
 }
 
@@ -261,6 +299,7 @@ async function toggleAi() {
   categories.hidden = open;
   filters.hidden = open;
   filters.parentElement.scrollTo(0, 0);
+  void refreshAiBudget();
   if (open) {
     refreshAi();
     aiAvailability = await getAiAvailability().catch(() => null);
@@ -452,6 +491,7 @@ aiCancel.addEventListener('click', cancelAi);
 aiEngine.addEventListener('change', () => {
   aiMessage = '';
   refreshAi();
+  void refreshAiBudget();
 });
 aiModel.addEventListener('change', () => {
   aiMessage = '';

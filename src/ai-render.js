@@ -4,6 +4,15 @@ export async function getAiAvailability() {
   return response.json();
 }
 
+export async function getCloudflareBudget(signal) {
+  const response = await fetch('/api/ai/cloudflare/budget', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
 function dimensions(photo, maxEdge, alignment, minSide) {
   const fit = maxEdge / Math.max(photo.naturalWidth, photo.naturalHeight);
   const align = (value) => Math.max(minSide, Math.round(value * fit / alignment) * alignment);

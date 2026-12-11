@@ -53,9 +53,8 @@ export async function generateCloudflare(request, env) {
     });
     const payload = await upstream.json().catch(() => null);
     const errors = Array.isArray(payload?.errors) ? payload.errors : [];
-    if (upstream.status === 429 || errors.some((error) => /quota|neurons|rate limit/i.test(error?.message ?? ''))) {
-      return usageLimit();
-    }
+    const usageError = cloudflareUsageError(errors, upstream.status);
+    if (usageError) return usageError;
     if ([401, 403].includes(upstream.status)) {
       return errorResponse(502, 'Cloudflare rejected the credentials. Check your account ID and Workers AI token permissions.');
     }
@@ -64,8 +63,8 @@ export async function generateCloudflare(request, env) {
     }
     return fluxImage(upstream.ok && payload?.success !== false ? payload?.result : null);
   } catch (error) {
-    if (/quota|neurons|rate limit/i.test(error?.message ?? '')) return usageLimit();
-    return errorResponse(502, 'Could not reach Cloudflare. Try again.');
+    return cloudflareUsageError([error], error?.status) ??
+      errorResponse(502, 'Could not reach Cloudflare. Try again.');
   }
 }
 
@@ -74,6 +73,16 @@ function fluxImage(result) {
     errorResponse(502, 'Cloudflare could not return an image. Try again.');
 }
 
-function usageLimit() {
-  return errorResponse(429, 'Cloudflare usage limit reached. Try again after your limit resets.');
+function cloudflareUsageError(errors, status) {
+  const details = errors.map((error) => `${error?.code ?? ''} ${error?.message ?? ''}`).join(' ');
+  if (/\b3036\b|daily (?:free )?(?:allocation|quota|limit)|\b10,?000 neurons\b/i.test(details)) {
+    return errorResponse(429, 'Your account’s free Workers AI budget is exhausted. It resets at 00:00 UTC.');
+  }
+  if (/\b3040\b|out of capacity|capacity temporarily exceeded/i.test(details)) {
+    return errorResponse(429, 'Cloudflare is temporarily out of capacity for this model. Try again shortly.');
+  }
+  if (Number(status) === 429 || /rate limit|too many requests/i.test(details)) {
+    return errorResponse(429, 'Cloudflare is limiting requests temporarily. Try again shortly.');
+  }
+  return null;
 }

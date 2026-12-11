@@ -1,5 +1,6 @@
 import { errorResponse, json } from './ai-http.js';
 import { cloudflareConfigured, generateCloudflare } from './cloudflare.js';
+import { cloudflareBudget } from './cloudflare-budget.js';
 import { qwenConfigured, generateQwen } from './qwen.js';
 
 const editRoutes = new Map([
@@ -9,6 +10,9 @@ const editRoutes = new Map([
 
 export async function routeAi(request, env, { animeAvailable, hosted = false }) {
   const url = new URL(request.url);
+  if (url.pathname === '/api/ai/cloudflare/budget' && request.method === 'GET') {
+    return cloudflareBudget(request, env);
+  }
   if (url.pathname === '/api/ai/status' && request.method === 'GET') {
     return json(200, {
       anime: await animeAvailable(),

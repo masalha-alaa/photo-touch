@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => ({
     previewUrls: false,
     assets: { runWorkerFirst: ['/api/ai/*'] },
     env: { AI: bindings.ai() },
+    unsafe: { metadata: { keep_bindings: ['secret_text', 'plain_text'] } },
     observability: { enabled: true, traces: { enabled: true } },
   },
 }));
